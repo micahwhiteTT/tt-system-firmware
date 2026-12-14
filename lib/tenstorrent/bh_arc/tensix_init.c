@@ -63,7 +63,8 @@ static const struct device *const fwtable_dev = DEVICE_DT_GET(DT_NODELABEL(fwtab
 static const struct device *const dma_noc = DEVICE_DT_GET(DT_NODELABEL(dma1));
 static const struct device *const flash = DEVICE_DT_GET_OR_NULL(DT_NODELABEL(spi_flash));
 
-/* Enable CG_CTRL_EN in each non-harvested Tensix node and set CG hystersis to 2. */
+/* Enable CG_CTRL_EN, Dest CG and the TDMA gaters (including the TDMA-RISC interface gater) */
+/* in each non-harvested Tensix node and set CG hystersis to 2. */
 /* This requires NOC init so that broadcast is set up properly. */
 
 /* We enable CG for all blocks, but for reference the bit assignments are */
@@ -106,6 +107,14 @@ void EnableTensixCG(bool broadcast, uint8_t noc_x, uint8_t noc_y)
 	uint32_t cg_ctrl_en = 0xFFB12244;
 	uint32_t enable_all_tensix_cg = 0xFFFFFFFF; /* Only bits 0-16 are used. */
 
+	/* Dest CG control: bits 0-7 hysteresis, bits 8-31 enable the Dest gaters. */
+	uint32_t dest_cg_ctrl = 0xFFB12240;
+	uint32_t enable_all_dest_cg_hyst_2 = 0xFFFFFF02;
+
+	/* TDMA CG enable: bits 0-5 are ORed with CG_CTRL_EN, bit 6 is the TDMA-RISC gater. */
+	uint32_t tdma_clk_gate_en = 0xFFB11024;
+	uint32_t enable_all_tdma_cg = 0x7F;
+
 	if (broadcast) {
 		NOC2AXITensixBroadcastTlbSetup(ring, noc_tlb, cg_ctrl_en, kNoc2AxiOrderingStrict);
 	} else {
@@ -117,6 +126,9 @@ void EnableTensixCG(bool broadcast, uint8_t noc_x, uint8_t noc_y)
 	NOC2AXIWrite32(ring, noc_tlb, cg_ctrl_hyst2, all_blocks_hyst_2);
 
 	NOC2AXIWrite32(ring, noc_tlb, cg_ctrl_en, enable_all_tensix_cg);
+
+	NOC2AXIWrite32(ring, noc_tlb, dest_cg_ctrl, enable_all_dest_cg_hyst_2);
+	NOC2AXIWrite32(ring, noc_tlb, tdma_clk_gate_en, enable_all_tdma_cg);
 }
 
 /**
